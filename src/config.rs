@@ -597,6 +597,8 @@ pub struct Pool {
     #[serde(default = "Pool::default_prepared_statements_cache_size")]
     pub prepared_statements_cache_size: usize,
 
+    #[serde(default = "Pool::default_proxy")]
+    pub proxy: bool,
     // Support for query routing based on database activity
     #[serde(default = "Pool::default_db_activity_based_routing")]
     pub db_activity_based_routing: bool,
@@ -661,6 +663,10 @@ impl Pool {
 
     pub fn default_prepared_statements_cache_size() -> usize {
         0
+    }
+
+    pub fn default_proxy() -> bool {
+        false
     }
 
     pub fn default_db_activity_based_routing() -> bool {
@@ -811,6 +817,7 @@ impl Default for Pool {
             cleanup_server_connections: true,
             log_client_parameter_status_changes: false,
             prepared_statements_cache_size: Self::default_prepared_statements_cache_size(),
+            proxy: Self::default_proxy(),
             db_activity_based_routing: Self::default_db_activity_based_routing(),
             db_activity_init_delay: Self::default_db_activity_init_delay(),
             db_activity_ttl: Self::default_db_activity_ttl(),
@@ -1289,6 +1296,11 @@ impl Config {
                 "[pool: {}] Default pool mode: {}",
                 pool_name,
                 pool_config.pool_mode.to_string()
+            );
+            info!(
+                "[pool: {}] Proxy mode: {}",
+                pool_name,
+                pool_config.proxy.to_string()
             );
             info!(
                 "[pool: {}] Load Balancing mode: {:?}",
