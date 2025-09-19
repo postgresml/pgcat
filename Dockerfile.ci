@@ -1,11 +1,11 @@
-FROM cimg/rust:1.81.0
+FROM cimg/rust:1.88.0
 COPY --from=sclevine/yj /bin/yj /bin/yj
 RUN /bin/yj -h
 RUN sudo apt-get update && \
 	sudo apt-get install -y \
 		psmisc postgresql-contrib-14 postgresql-client-14 libpq-dev \
 		ruby ruby-dev python3 python3-pip \
-		lcov llvm-11 iproute2 && \
+		lcov llvm-19 iproute2 && \
 	sudo apt-get upgrade curl && \
 	cargo install cargo-binutils rustfilt && \
 	rustup component add llvm-tools-preview && \
