@@ -78,7 +78,7 @@ A Docker image is available from `docker pull ghcr.io/postgresml/pgcat:latest`. 
 For quick local example, use the Docker Compose environment provided:
 
 ```bash
-docker-compose up
+docker compose up
 
 # In a new terminal:
 PGPASSWORD=postgres psql -h 127.0.0.1 -p 6432 -U postgres -c 'SELECT 1'
