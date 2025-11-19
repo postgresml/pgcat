@@ -1057,6 +1057,8 @@ where
             };
 
             // Check if the pool is paused and wait until it's resumed.
+            // This check is needed for clients already in the query loop when PAUSE is issued,
+            // and also after pool refresh (RELOAD) to ensure pause state is respected.
             pool.wait_paused().await;
 
             // Refresh pool information, something might have changed.

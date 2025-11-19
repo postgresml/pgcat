@@ -683,7 +683,21 @@ impl ConnectionPool {
     }
 
     /// Resume the pool, allowing queries and resuming any pending queries.
-    pub fn resume(&self) {
+    /// If the pool is not validated (e.g., created during PAUSE via RELOAD),
+    /// validate it first before resuming to ensure it's ready for use.
+    pub async fn resume(&self) {
+        // Validate pool before resuming if it hasn't been validated yet.
+        // This handles the case where RELOAD was called during PAUSE,
+        // creating a new unvalidated pool. We validate it now to ensure
+        // clients won't block during authentication.
+        if !self.validated() {
+            info!("Pool not validated, validating before resume");
+            if let Err(e) = self.validate().await {
+                error!("Failed to validate pool during resume: {:?}", e);
+                // Continue with resume anyway - errors will surface when clients try to use it
+            }
+        }
+
         self.paused.store(false, Ordering::Relaxed);
         self.paused_waiter.notify_waiters();
     }
