@@ -17,7 +17,7 @@ use tokio::io::AsyncReadExt;
 
 use crate::dns_cache::CachedResolver;
 use crate::errors::Error;
-use crate::pool::{ClientServerMap, ConnectionPool};
+use crate::pool::{get_all_pools, ClientServerMap, ConnectionPool};
 use crate::sharding::ShardingFunction;
 use crate::stats::AddressStats;
 use crate::tls::{load_certs, load_keys};
@@ -1604,6 +1604,18 @@ pub async fn reload_config(client_server_map: ClientServerMap) -> Result<bool, E
 
     if old_config != new_config {
         info!("Config changed, reloading");
+
+        // Resume any paused old pools BEFORE creating new pools.
+        // This wakes up clients waiting on old pool's paused_waiter,
+        // so they can refresh to the new pool. Without this, clients
+        // waiting on old pool during RELOAD would deadlock forever.
+        for (_, old_pool) in get_all_pools() {
+            if old_pool.paused() {
+                info!("Resuming old pool before reload to wake up waiting clients");
+                old_pool.resume().await;
+            }
+        }
+
         ConnectionPool::from_config(client_server_map).await?;
         Ok(true)
     } else {

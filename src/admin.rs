@@ -891,7 +891,7 @@ where
     match parts.len() {
         0 => {
             for (_, pool) in get_all_pools() {
-                pool.resume();
+                pool.resume().await;
             }
 
             let mut res = BytesMut::new();
@@ -911,7 +911,7 @@ where
 
             match get_pool(database, user) {
                 Some(pool) => {
-                    pool.resume();
+                    pool.resume().await;
 
                     let mut res = BytesMut::new();
 
