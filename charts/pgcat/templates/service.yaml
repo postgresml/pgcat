@@ -11,5 +11,11 @@ spec:
       targetPort: pgcat
       protocol: TCP
       name: pgcat
+  {{- if .Values.configuration.general.enable_prometheus_exporter }}
+    - port: {{ .Values.configuration.general.prometheus_exporter_port }}
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+  {{- end }}
   selector:
     {{- include "pgcat.selectorLabels" . | nindent 4 }}
