@@ -2017,7 +2017,7 @@ where
         // Report query executed statistics.
         client_stats.query();
         server.stats().query(
-            Instant::now().duration_since(query_start).as_millis() as u64,
+            Instant::now().duration_since(query_start).as_micros() as u64,
             self.server_parameters.get_application_name(),
         );
 
