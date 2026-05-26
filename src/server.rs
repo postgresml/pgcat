@@ -1114,6 +1114,81 @@ impl Server {
         Ok(bytes)
     }
 
+    /// Read server messages emitted in response to a Flush.
+    ///
+    /// Unlike `recv`, this loop never waits for ReadyForQuery (`Z`) —
+    /// the server does not send one in response to Flush. Instead we
+    /// read every message available, and stop once we hit a terminal
+    /// describe-response marker (RowDescription `T`, NoData `n`,
+    /// ParameterDescription `t`-followed-by-T-or-n, or ErrorResponse
+    /// `E`). On error we still keep buffering until ReadyForQuery
+    /// is NOT expected — we just return what we have.
+    pub async fn recv_flush_response(
+        &mut self,
+        mut client_server_parameters: Option<&mut ServerParameters>,
+    ) -> Result<BytesMut, Error> {
+        loop {
+            let message = match read_message(&mut self.stream).await {
+                Ok(message) => message,
+                Err(err) => {
+                    error!(
+                        "Terminating server {:?} during Flush response: {:?}",
+                        self.address, err
+                    );
+                    self.bad = true;
+                    return Err(err);
+                }
+            };
+
+            // Inspect framing byte without consuming the message — avoid
+            // re-parsing length and avoid the double copy of body bytes.
+            let code = *message.first().unwrap_or(&0);
+
+            // Only ParameterStatus needs body parsing (to track session
+            // params). Skip get_u8/get_i32/read_string for everything
+            // else — these messages are 5–N bytes and we only need to
+            // know the framing byte.
+            if code == b'S' {
+                // ParameterStatus body: code(1) + len(4) + key\0 + value\0.
+                // Parse into an owned BytesMut just for the body so we
+                // can use the existing BytesMutReader impl without
+                // disturbing the original `message` we still need to
+                // append to self.buffer below.
+                let mut body = BytesMut::from(&message[5..]);
+                if let (Ok(key), Ok(value)) = (body.read_string(), body.read_string()) {
+                    if let Some(client_server_parameters) = client_server_parameters.as_mut() {
+                        client_server_parameters.set_param(key.clone(), value.clone(), false);
+                    }
+                    self.server_parameters.set_param(key, value, false);
+                }
+            } else if code == b'1' {
+                // ParseComplete — consume one pending registration.
+                self.registering_prepared_statement.pop_front();
+            }
+
+            self.buffer.extend_from_slice(&message);
+
+            // Terminal describe/bind-response markers — server done
+            // emitting in response to this Flush.
+            //  T = RowDescription, n = NoData, E = ErrorResponse,
+            //  2 = BindComplete (Flush after Bind w/o Execute).
+            if matches!(code, b'T' | b'n' | b'E' | b'2') {
+                self.data_available = false;
+                break;
+            }
+        }
+
+        // mem::take instead of clone — hands the BytesMut to caller
+        // without a memcpy+alloc. self.buffer is left empty with retained
+        // capacity is NOT a concern; the empty BytesMut here is fine
+        // because we reuse it next call (push triggers fresh alloc on
+        // first put, identical cost to the prior clear()).
+        let bytes = std::mem::take(&mut self.buffer);
+        self.stats().data_received(bytes.len());
+        self.last_activity = SystemTime::now();
+        Ok(bytes)
+    }
+
     // Determines if the server already has a prepared statement with the given name
     // Increments the prepared statement cache hit counter
     pub fn has_prepared_statement(&mut self, name: &str) -> bool {
