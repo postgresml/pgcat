@@ -66,13 +66,9 @@ impl Sharder {
 
         hasher.update(key.to_string().as_bytes());
 
-        let result = hasher.finalize();
+        let digest = hasher.finalize();
 
-        // Convert the SHA1 hash into hex so we can parse it as a large integer.
-        let hex = format!("{:x}", result);
-
-        // Parse the last 8 bytes as an integer (8 bytes = bigint).
-        let key = i64::from_str_radix(&hex[hex.len() - 8..], 16).unwrap() as usize;
+        let key = u32::from_be_bytes([digest[16], digest[17], digest[18], digest[19]]) as usize;
 
         key % self.shards
     }
