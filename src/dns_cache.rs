@@ -242,6 +242,14 @@ impl CachedResolver {
     /// ```
     ///
     pub async fn lookup_ip(&self, host: &str) -> ResolveResult<AddrSet> {
+        if !self.enabled() {
+            return if let Some(ref resolver) = self.resolver {
+                Ok(AddrSet::from(resolver.lookup_ip(host).await?))
+            } else {
+                Err(ResolveError::from("No resolver available"))
+            };
+        }
+
         debug!("Lookup up {} in cache", host);
         match self.fetch_from_cache(host) {
             Some(addr_set) => {
