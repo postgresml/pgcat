@@ -233,12 +233,19 @@ impl Message {
             return Err(Error::ProtocolSyncError("SCRAM".to_string()));
         }
 
-        let nonce = str::replace(&parts[0], "r=", "");
-        let salt = str::replace(&parts[1], "s=", "");
-        let iterations = match str::replace(&parts[2], "i=", "").parse::<u32>() {
-            Ok(iterations) => iterations,
-            Err(_) => return Err(Error::ProtocolSyncError("SCRAM".to_string())),
-        };
+        let nonce = parts[0]
+            .strip_prefix("r=")
+            .ok_or_else(|| Error::ProtocolSyncError("SCRAM".to_string()))?
+            .to_string();
+        let salt = parts[1]
+            .strip_prefix("s=")
+            .ok_or_else(|| Error::ProtocolSyncError("SCRAM".to_string()))?
+            .to_string();
+        let iterations = parts[2]
+            .strip_prefix("i=")
+            .and_then(|s| s.parse::<u32>().ok())
+            .filter(|&i| i > 0)
+            .ok_or_else(|| Error::ProtocolSyncError("SCRAM".to_string()))?;
 
         Ok(Message {
             nonce,
